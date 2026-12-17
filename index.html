@@ -7,7 +7,6 @@
   <style>
     :root {
       --primary: #2563eb;
-      --primary-hover: #1d4ed8;
       --bg: #f1f5f9;
       --card: #ffffff;
       --text: #0f172a;
@@ -57,17 +56,11 @@
       margin-bottom: 1.5rem;
     }
 
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-    }
-
     .status {
-      font-size: 0.9rem;
+      font-size: 0.95rem;
       color: var(--muted);
+      text-align: center;
+      padding: 0.75rem 1rem;
     }
 
     .status.success {
@@ -75,43 +68,9 @@
       font-weight: 600;
     }
 
-    .status.warn {
-      color: #d97706;
-    }
-
-    .actions {
-      display: flex;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-    }
-
-    .btn {
-      display: inline-block;
-      background: var(--primary);
-      color: #fff;
-      padding: 0.5rem 1rem;
-      border: none;
-      border-radius: 8px;
-      font-size: 0.9rem;
-      cursor: pointer;
-      transition: background 0.2s;
-    }
-
-    .btn:hover {
-      background: var(--primary-hover);
-    }
-
-    .btn-secondary {
-      background: #e2e8f0;
-      color: var(--text);
-    }
-
-    .btn-secondary:hover {
-      background: #cbd5e1;
-    }
-
-    input[type="file"] {
-      display: none;
+    .status.error {
+      color: #dc2626;
+      font-weight: 600;
     }
 
     .summary {
@@ -204,29 +163,16 @@
       font-size: 1.15rem;
       margin-bottom: 0.75rem;
     }
-
-    .empty-msg {
-      text-align: center;
-      color: var(--muted);
-      padding: 2rem 1rem;
-    }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
       <h1>各年級人數統計</h1>
-      <p>讀取並視覺化 <code>08-02.csv</code> 中的四個年級人數數據</p>
+      <p>自動讀取 <code>08-02.csv</code> 中的四個年級人數數據</p>
     </header>
 
-    <div class="card toolbar">
-      <div id="status" class="status">正在嘗試自動讀取 08-02.csv ...</div>
-      <div class="actions">
-        <button class="btn btn-secondary" id="reloadBtn" type="button">重新讀取 08-02.csv</button>
-        <label class="btn" for="csvInput">選擇 CSV 檔案</label>
-        <input id="csvInput" type="file" accept=".csv,text/csv">
-      </div>
-    </div>
+    <div id="status" class="card status">正在讀取 08-02.csv ...</div>
 
     <div id="contentArea" style="display: none;">
       <div class="summary">
@@ -263,36 +209,26 @@
         </table>
       </div>
     </div>
-
-    <div id="emptyState" class="card empty-msg" style="display: none;">
-      尚未載入資料。若您是直接雙擊開啟 HTML 檔案，瀏覽器安全性限制會阻擋自動讀取外部 CSV，請點擊上方「<strong>選擇 CSV 檔案</strong>」手動選取 <code>08-02.csv</code>。
-    </div>
   </div>
 
   <script>
     const statusEl = document.getElementById('status');
     const contentArea = document.getElementById('contentArea');
-    const emptyState = document.getElementById('emptyState');
     const tableBody = document.getElementById('tableBody');
     const barChart = document.getElementById('barChart');
     const totalCountEl = document.getElementById('totalCount');
     const avgCountEl = document.getElementById('avgCount');
     const maxGradeEl = document.getElementById('maxGrade');
-    const csvInput = document.getElementById('csvInput');
-    const reloadBtn = document.getElementById('reloadBtn');
 
     const colors = ['#2563eb', '#0ea5e9', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'];
 
     function parseCSV(text) {
-      // 移除 UTF-8 BOM
-      const cleaned = text.replace(/^﻿/, '').trim();
+      const cleaned = text.replace(/^\uFEFF/, '').trim();
       if (!cleaned) return [];
 
-      const lines = cleaned.split(/?
-/);
+      const lines = cleaned.split(/\r?\n/);
       const rows = [];
 
-      // 略過第一列標題列
       for (let i = 1; i < lines.length; i++) {
         const line = lines[i].trim();
         if (!line) continue;
@@ -308,12 +244,10 @@
       return rows;
     }
 
-    function renderData(data, sourceLabel) {
+    function renderData(data) {
       if (!data.length) {
-        statusEl.textContent = 'CSV 檔案內容為空或格式不正確。';
-        statusEl.className = 'status warn';
-        contentArea.style.display = 'none';
-        emptyState.style.display = 'block';
+        statusEl.textContent = '08-02.csv 內容為空或格式不正確。';
+        statusEl.className = 'card status error';
         return;
       }
 
@@ -325,7 +259,6 @@
       avgCountEl.textContent = avg;
       maxGradeEl.textContent = maxItem.grade;
 
-      // 渲染表格
       tableBody.innerHTML = data.map(item => {
         const pct = total > 0 ? ((item.count / total) * 100).toFixed(1) : '0.0';
         return `
@@ -337,7 +270,6 @@
         `;
       }).join('');
 
-      // 渲染長條圖
       barChart.innerHTML = data.map((item, idx) => {
         const width = maxItem.count > 0 ? (item.count / maxItem.count) * 100 : 0;
         const color = colors[idx % colors.length];
@@ -352,45 +284,26 @@
         `;
       }).join('');
 
-      statusEl.textContent = `已成功載入：${sourceLabel}（共 ${data.length} 筆）`;
-      statusEl.className = 'status success';
-      emptyState.style.display = 'none';
+      statusEl.textContent = `已自動讀取 08-02.csv（共 ${data.length} 筆資料）`;
+      statusEl.className = 'card status success';
       contentArea.style.display = 'block';
     }
 
-    async function loadDefaultCSV() {
+    async function loadCSV() {
       try {
-        const response = await fetch('08-02.csv', { cache: 'no-store' });
-        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const response = await fetch('./08-02.csv', { cache: 'no-store' });
+        if (!response.ok) {
+          throw new Error('找不到 08-02.csv（HTTP ' + response.status + '）');
+        }
         const text = await response.text();
-        renderData(parseCSV(text), '08-02.csv');
+        renderData(parseCSV(text));
       } catch (err) {
-        statusEl.textContent = '無法自動讀取 08-02.csv（請手動選擇檔案或透過本機伺服器開啟）。';
-        statusEl.className = 'status warn';
-        contentArea.style.display = 'none';
-        emptyState.style.display = 'block';
+        statusEl.textContent = '自動讀取失敗：' + err.message;
+        statusEl.className = 'card status error';
       }
     }
 
-    csvInput.addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        renderData(parseCSV(event.target.result), file.name);
-      };
-      reader.onerror = () => {
-        statusEl.textContent = '讀取檔案失敗，請重試。';
-        statusEl.className = 'status warn';
-      };
-      reader.readAsText(file, 'utf-8');
-    });
-
-    reloadBtn.addEventListener('click', loadDefaultCSV);
-
-    // 頁面載入時自動嘗試讀取
-    loadDefaultCSV();
+    loadCSV();
   </script>
 </body>
 </html>
